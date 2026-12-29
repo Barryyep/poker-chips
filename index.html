@@ -220,15 +220,32 @@ function stackHTML(a,o){const w=o.w,T=w*.13,ch=o.unit?Array(a).fill(o.unit):chip
   for(let k=0;k<c.n;k++)h+=`<i class="c k${kOf(c.u)}" style="left:${x.toFixed(1)}px;bottom:${(y+k*T).toFixed(1)}px"></i>`});
  return `<div class="stk" style="--w:${w}px;width:${W.toFixed(1)}px;height:${H.toFixed(1)}px">${h}</div>`}
 
-/* ---------- 声音 ---------- */
-let AC=null,lastClack=0;
-function clack(v){if(muted)return;const now=performance.now();if(now-lastClack<40)return;lastClack=now;
- try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
-  const len=Math.floor(AC.sampleRate*.045),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,5);
-  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=2400+Math.random()*2200;f.Q.value=5;g.gain.value=.55*(v||1);
-  s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
-addEventListener('pointerdown',()=>{if(!muted&&!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()},{passive:true});
+/* ---------- 声音（全部现场合成，不用音频文件） ---------- */
+const SFX=(()=>{let ac=null,out=null,last=0;const R=(a,b)=>a+Math.random()*(b-a);
+ function nbuf(c){if(!c._nb){const b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;c._nb=b}return c._nb}
+ function noise(c,o,t,dur,f,q,g,type,f2){const s=c.createBufferSource(),fl=c.createBiquadFilter(),gn=c.createGain();s.buffer=nbuf(c);fl.type=type||'bandpass';fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);fl.Q.value=q;
+  gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(gn);gn.connect(o);s.start(t,R(0,.5),dur+.02)}
+ function tone(c,o,t,f,dur,g,type,f2){const os=c.createOscillator(),gn=c.createGain();os.type=type||'sine';os.frequency.setValueAtTime(f,t);if(f2)os.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(g,t+.004);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);os.connect(gn);gn.connect(o);os.start(t);os.stop(t+dur+.02)}
+ const lib={
+  chip(c,o,t,v=1){const f=R(3000,5200);noise(c,o,t,.035,f,6,2.6*v);tone(c,o,t,f*.52,.04,.36*v,'triangle');tone(c,o,t,R(420,560),.03,.2*v)},   // 陶瓷筹码一声脆响
+  chips(c,o,t,v=1,n=5,span=.28){for(let i=0;i<n;i++)lib.chip(c,o,t+span*(i/n)+R(0,.02),v*R(.55,1))},                                    // 一串筹码
+  slide(c,o,t,v=1){noise(c,o,t,.32,2600,.8,.75*v,'lowpass',700)},                                                                        // 在绒面上滑动
+  push(c,o,t,v=1,n=7){lib.slide(c,o,t,v);lib.chips(c,o,t+.05,v,n,.3)},                                                                  // 推筹码
+  allin(c,o,t,v=1){lib.slide(c,o,t,v*1.2);lib.chips(c,o,t+.04,v,14,.5);tone(c,o,t,240,.28,.45*v,'sine',120)},                               // 全下：一大摞
+  coin(c,o,t,v=1){const f=R(3600,5400);tone(c,o,t,f,.18,.26*v);tone(c,o,t,f*1.48,.12,.15*v);noise(c,o,t,.012,6000,2,.5*v)},              // 硬币
+  coins(c,o,t,v=1,n=6){for(let i=0;i<n;i++)lib.coin(c,o,t+i*.06+R(0,.03),v*R(.6,1))},
+  kaching(c,o,t,v=1){noise(c,o,t,.05,1700,3,1.1*v);tone(c,o,t,420,.05,.3*v,'square',210);                                                // 收银机：咔 — 叮 + 硬币
+   const t2=t+.1;for(const [f,g,d] of [[2093,.36,.9],[2637,.28,.8],[3136,.2,.7],[4186,.13,.5],[5274,.08,.35]])tone(c,o,t2,f,d,g*v);noise(c,o,t2,.03,5000,2,.35*v);
+   for(let i=0;i<7;i++)lib.coin(c,o,t2+.12+i*.07+R(0,.03),v*R(.6,1))},
+  turn(c,o,t,v=1){tone(c,o,t,880,.16,.4*v);tone(c,o,t+.11,1318.5,.26,.4*v)},                                                          // 轮到你
+  knock(c,o,t,v=1){for(const d of [0,.12]){tone(c,o,t+d,320,.09,.7*v,'sine',170);noise(c,o,t+d,.035,1100,1,.7*v,'lowpass')}},             // 过牌敲桌
+  fold(c,o,t,v=1){noise(c,o,t,.22,2800,1,.8*v,'bandpass',900)}};                                                                       // 弃牌
+ function ctx(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const cp=ac.createDynamicsCompressor();out=ac.createGain();out.gain.value=.8;out.connect(cp);cp.connect(ac.destination)}if(ac.state==='suspended')ac.resume();return ac}
+ function play(name,...a){if(muted)return;try{if(name==='chip'){const n=performance.now();if(n-last<32)return;last=n}const c=ctx();lib[name](c,out,c.currentTime+.005,...a)}catch(e){}}
+ return {play,lib,unlock(){if(!muted)try{ctx()}catch(e){}}}})();
+const clack=v=>SFX.play('chip',v);let quietUntil=0;
+addEventListener('pointerdown',SFX.unlock,{passive:true});
 
 /* ---------- 飞行动画 ---------- */
 const center=r=>({x:r.left+r.width/2,y:r.top+r.height/2});
@@ -254,17 +271,23 @@ function transitions(old,cur,R){
  const N=rects(),o=Object.fromEntries(old.players.map(p=>[p.name,p])),me=cur.you&&cur.you.name;
  const sameHand=cur.hand===old.hand,started=old.street==='waiting'&&cur.street!=='waiting',ended=cur.street==='waiting'&&old.street!=='waiting';
  if((sameHand&&cur.street===old.street&&!ended)||started){ // 普通下注 / 盲注
-  cur.players.forEach(p=>{const q=o[p.name];if(!q||!N[p.name])return;const db=p.bet_this_street-(started?0:q.bet_this_street);if(db<=0)return;
+  let moved=false;const quiet=performance.now()<quietUntil;
+  cur.players.forEach(p=>{const q=o[p.name];if(!q||!N[p.name])return;
+   if(p.folded&&!q.folded){moved=true;if(!quiet)SFX.play('fold',.8)}
+   const db=p.bet_this_street-(started?0:q.bet_this_street);if(db<=0)return;moved=true;
    if(p.name===me&&performance.now()<selfPushUntil)return;
-   const t=fly(N[p.name].av,N[p.name].bet,db);$('b'+N[p.name].i).classList.add('hid');reveal(p.name,t)});return}
+   if(p.allin&&!q.allin)SFX.play('allin',.8);else if(!started)SFX.play('slide',.7);
+   const t=fly(N[p.name].av,N[p.name].bet,db);$('b'+N[p.name].i).classList.add('hid');reveal(p.name,t)});
+  if(!moved&&!started&&!quiet&&cur.to_act!==old.to_act)SFX.play('knock',.55);
+  return}
  if(!sameHand&&!ended)return;
- let t=0; // 收池：桌面上的下注 + 最后一个动作直接进池
+ let t=0;if(old.players.some(q=>q.bet_this_street>0))SFX.play('slide',.9); // 收池：桌面上的下注 + 最后一个动作直接进池
  old.players.forEach(q=>{const p=cur.players.find(x=>x.name===q.name);if(!R[q.name])return;
   if(q.bet_this_street>0)t=Math.max(t,fly(R[q.name].bet,R._pot,q.bet_this_street,{dur:300,stagger:30}));
   if(p&&!ended){const extra=p.in_pot_total-q.in_pot_total;if(extra>0&&!(p.name===me&&performance.now()<selfPushUntil))t=Math.max(t,fly(R[q.name].av,R._pot,extra,{dur:300}))}});
  if(ended){cur.players.forEach(p=>{const q=o[p.name];if(!q||!N[p.name])return;const gain=p.stack-q.stack;if(gain<=0)return;
    const i=N[p.name].i,d=t+150,e=fly(R._pot,N[p.name].av,gain,{delay:d,div:4,cap:12,stagger:50});
-   setTimeout(()=>{const r=$('r'+i);if(r){r.classList.remove('win');void r.offsetWidth;r.classList.add('win')}plus(N[p.name].av,'+'+gain)},d+e-200)})}}
+   setTimeout(()=>{const r=$('r'+i);if(r){r.classList.remove('win');void r.offsetWidth;r.classList.add('win')}plus(N[p.name].av,'+'+gain);SFX.play('kaching',p.name===me?1:.6)},d+e-200)})}}
 
 /* ---------- 网络 ---------- */
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
@@ -314,7 +337,7 @@ function setPend(v,fromEl,d){const p=mine();v=Math.max(0,Math.min(p.stack,Math.r
 function drawTray(fromRender,keepPile){
  const me=S.you,tray=$('tray');tray.hidden=!me;if(!me)return;const p=mine(),L=me.legal,host=me.host;
  if(fromRender){const key=L?[S.hand,S.street,S.current_bet,p.bet_this_street].join(':'):'';
-  if(key!==turnKey){turnKey=key;pend=L&&!L.check?L.call:0;if(L){clack(1);if(navigator.vibrate)navigator.vibrate(30);const r=document.querySelector('.row.me');if(r)r.scrollIntoView({block:'nearest'})}}
+  if(key!==turnKey){turnKey=key;pend=L&&!L.check?L.call:0;if(L){SFX.play('turn');if(navigator.vibrate)navigator.vibrate(30);const r=document.querySelector('.row.me');if(r)r.scrollIntoView({block:'nearest'})}}
   if(!L)pend=0}
  $('mystack').innerHTML=`我的筹码 <b>${p.stack-pend}</b>`;
  const pad=$('pad'),c=L?classify():null;pad.classList.toggle('idle',!L);
@@ -330,16 +353,17 @@ function drawTray(fromRender,keepPile){
   if(r){const cl=v=>Math.max(r.min,Math.min(r.max,Math.round(v)));pre.push(['最小',cl(0)],['½池',cl(cb+pot/2)],['1池',cl(cb+pot)],['全下',r.max])}
   else if(L.call<p.stack)pre.push(['跟注',my+L.call]);
   $('presets').innerHTML=pre.map(([t,v])=>`<button onclick="setPend(${v-my})">${t} ${v}</button>`).join('');
-  $('actions').innerHTML=`<button class="b-fold" onclick="act('fold')">弃牌</button>`+(L.check?`<button class="b-check" onclick="knock()">过牌</button>`:`<button class="b-check" onclick="pend=${L.call};drawTray();commit()">跟注 ${L.call}${L.call>=p.stack?'（全下）':''}</button>`)}
+  $('actions').innerHTML=`<button class="b-fold" onclick="foldMe()">弃牌</button>`+(L.check?`<button class="b-check" onclick="knock()">过牌</button>`:`<button class="b-check" onclick="pend=${L.call};drawTray();commit()">跟注 ${L.call}${L.call>=p.stack?'（全下）':''}</button>`)}
  const left=p.stack-pend;
  $('rack').innerHTML=denoms().map(d=>{const n=Math.min(6,Math.floor(left/d));return `<button ${L&&left>=d?'':'disabled'} data-d="${d}">${stackHTML(Math.max(n,1),{w:32,per:6,unit:d})}<span>${d}</span></button>`}).join('')}
 $('rack').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=+b.dataset.d;setPend(pend+d,b.querySelector('.stk')||b,d)});
-function knock(){const pad=$('pad');pad.animate([{transform:'scale(1)'},{transform:'scale(.97)'},{transform:'scale(1)'}],{duration:180});clack(1);setTimeout(()=>clack(.9),90);act('check')}
+function knock(){const pad=$('pad');pad.animate([{transform:'scale(1)'},{transform:'scale(.97)'},{transform:'scale(1)'}],{duration:180});SFX.play('knock');quietUntil=performance.now()+1200;act('check')}
+function foldMe(){SFX.play('fold');quietUntil=performance.now()+1200;act('fold')}
 function commit(fromRect){const c=classify(),pile=$('pile');
  if(!c.ok){if(pend){pile.classList.remove('shake');void pile.offsetWidth;pile.classList.add('shake');toast(c.text)}return false}
  const me=mine(),i=S.players.indexOf(me),b=$('b'+i),from=center(fromRect||pile.getBoundingClientRect()),to=b?center(b.getBoundingClientRect()):{x:from.x,y:-40};
  const amt=pend,t=fly(from,to,amt,{slide:true,w0:34,w1:22,cap:14,div:6,dur:330,stagger:26,spread0:46,spread1:14});
- selfPushUntil=performance.now()+t+400;reveal(me.name,t);if(b)b.classList.add('hid');if(navigator.vibrate)navigator.vibrate(15);
+ selfPushUntil=performance.now()+t+400;quietUntil=selfPushUntil;SFX.play(c.act==='allin'?'allin':'push',1,Math.min(10,3+chipsOf(amt,6).length));reveal(me.name,t);if(b)b.classList.add('hid');if(navigator.vibrate)navigator.vibrate(15);
  pile.innerHTML='';pile.style.transform='';pend=0;turnKey+='!';$('plabel').textContent='';$('phint').hidden=true;$('pgo').hidden=true;$('pclr').hidden=true;
  c.act==='raise'?act('raise',c.amount):act(c.act);return true}
 (function(){const pad=$('pad'),pile=$('pile');let g=null;
@@ -367,7 +391,7 @@ function info(name){const p=S.players.find(p=>p.name===name);if(!p)return;const 
   <div class="item"><span>盈亏</span><b style="color:${net>0?'var(--green)':net<0?'#ff8a8a':'inherit'}">${net>0?'+':''}${net}</b></div>${p.position?`<div class="item"><span>位置</span><b>${p.position}</b></div>`:''}`)}
 function menu(){const me=S&&S.you;if(!me)return;
  let h=head('菜单')+`<button class="item" onclick="adm('sitout')"><span>暂离 / 回来</span><small>下一手生效</small></button>
-  <button class="item" onclick="muted=!muted;localStorage.setItem('mute',muted?'1':'0');closeSheet()"><span>筹码音效</span><small>${muted?'已关闭':'已开启'}</small></button>`;
+  <button class="item" onclick="muted=!muted;localStorage.setItem('mute',muted?'1':'0');closeSheet()"><span>音效</span><small>${muted?'已关闭':'已开启'}</small></button>`;
  if(me.host){h+=`<div class="hint">房主操作</div>
   <button class="item" onclick="rebuySheet()"><span>补码</span><small>给某人加筹码</small></button>
   <button class="item" onclick="blindsSheet()"><span>改盲注</span><small>当前 ${S.sb}/${S.bb}</small></button>
