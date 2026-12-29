@@ -8,3 +8,5 @@ services:
     envVars:
       - key: ROOM
         sync: false
+      - key: HANDOFF_KEY   # 部署时新旧实例交接牌桌用
+        generateValue: true

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1017">
+<title>德州筹码桌</title>
+<style>
+:root{--bg:#0b1017;--panel:#182029;--panel2:#222c38;--text:#e9eef4;--muted:#8d99a9;--gold:#f6c744;--green:#5fd76b;--red:#e5484d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 70% at 50% 0%,#141d2a 0%,var(--bg) 60%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+ display:flex;flex-direction:column;max-width:520px;margin:0 auto;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid #2f3b4a;border-radius:12px;padding:12px 14px;width:100%;outline:none}
+input:focus{border-color:var(--gold)}
+b{font-weight:700}
+
+/* 顶栏 */
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 2px;gap:8px}
+.icon{width:44px;height:44px;border-radius:14px;background:var(--panel);display:grid;place-items:center;font-size:19px;flex:none}
+.title{text-align:center;line-height:1.15}
+.title b{font-size:19px;letter-spacing:.5px}
+.title small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+.title .st{color:var(--green);font-weight:600}
+.right{display:flex;gap:8px}
+
+/* 牌桌 */
+.wrap{position:relative;flex:1;min-height:380px;margin:4px 8px 0;--av:58px;--sw:96px;--sh:108px}
+#seats{position:absolute;left:calc(var(--sw)/2);right:calc(var(--sw)/2);top:calc(var(--sh)/2);bottom:calc(var(--sh)/2)}
+.wrap.compact .tag{padding:3px 6px;margin-top:4px;min-width:0;width:var(--sw)}.wrap.compact .tag b{font-size:12px}.wrap.compact .tag span{font-size:13px}.wrap.compact .tag .pos{font-size:9px;padding:0 4px;margin-left:3px}
+.wrap.dense .center{transform:translate(-50%,calc(-50% - 30px))}
+.felt{position:absolute;left:calc(var(--sw)/2);right:calc(var(--sw)/2);top:calc(var(--av)/2);bottom:calc(var(--sh) - var(--av)/2);border-radius:999px;
+ background:radial-gradient(ellipse at 50% 38%,#4aa956 0%,#2f8a3d 45%,#1e5e2a 100%);
+ box-shadow:0 0 0 11px #6e4a2a,0 0 0 13px #2b1a0d,0 0 0 15px #0d1a22,inset 0 0 50px #0007,0 20px 50px #0008}
+.felt:after{content:"";position:absolute;inset:14px;border-radius:999px;border:2px solid #ffffff14}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:70%}
+.bank{display:inline-flex;align-items:center;gap:8px;background:#0008;padding:8px 14px;border-radius:999px;font-size:17px}
+.bank i{width:22px;height:22px;border-radius:50%;background:conic-gradient(#fff 0 25%,#999 0 50%,#fff 0 75%,#999 0);box-shadow:inset 0 0 0 5px #ccc,0 1px 2px #000a}
+.bank b{font-size:20px}
+.pots{margin-top:6px;font-size:12px;color:#dfe}
+.pots span{display:inline-block;background:#0006;border-radius:8px;padding:2px 8px;margin:2px}
+.conn{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% + 48px));background:#e5484d;color:#fff;font-size:12px;padding:4px 10px;border-radius:8px}
+
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:var(--sw);transition:opacity .3s}
+.av{width:var(--av);height:var(--av);flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:calc(var(--av)*.36);color:#fff;position:relative;
+ box-shadow:0 0 0 3px #0b1017,0 0 0 6px #7c5cf0,0 6px 16px #000a;text-shadow:0 1px 2px #0006}
+.seat.turn .av{box-shadow:0 0 0 3px #0b1017,0 0 0 6px var(--gold),0 0 22px 6px #f6c74488;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px #0b1017,0 0 0 6px var(--gold),0 0 18px 4px #f6c74466}50%{box-shadow:0 0 0 3px #0b1017,0 0 0 6px var(--gold),0 0 30px 10px #f6c744aa}}
+.seat.out{opacity:.42}
+.seat.empty .av{background:#0005;border:2px dashed #5a6677;color:#6b7788;font-weight:400;font-size:calc(var(--av)*.45);box-shadow:none}
+.seat.empty .tag{color:#9aa6b6}
+.tag{margin-top:6px;background:#111822e6;border-radius:12px;padding:5px 8px;min-width:84px;text-align:center;line-height:1.2;box-shadow:0 2px 8px #0008;max-width:var(--sw);white-space:nowrap;overflow:hidden}
+.tag b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag span{font-size:15px;font-weight:700}
+.badge{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);background:#0b1017;color:var(--gold);font-size:10px;font-weight:700;padding:1px 7px;border-radius:7px;white-space:nowrap;text-shadow:none}
+.tag .pos{display:inline-block;font-size:10px;color:#cbd5e1;background:#ffffff14;border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.dlr{position:absolute;right:-6px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:#fff;color:#111;font-size:11px;font-weight:800;display:grid;place-items:center;box-shadow:0 1px 4px #000a}
+.bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;background:#0009;padding:3px 9px 3px 5px;border-radius:999px;font-size:14px;font-weight:700}
+.bet i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 3px #fff6,0 1px 2px #000a}
+
+/* 状态与按钮 */
+.status{margin:6px 14px 0;background:#0e141cde;border-radius:12px;padding:10px;text-align:center;font-size:15px;color:#d6dee8;min-height:40px}
+.status.me{color:var(--gold);font-weight:700}
+.actions{display:flex;gap:10px;padding:10px 12px 12px;min-height:82px}
+.actions button{flex:1;height:60px;border-radius:999px;font-size:17px;font-weight:800;letter-spacing:.5px;box-shadow:0 6px 18px #0007;transition:transform .08s}
+.actions button:active{transform:scale(.96)}
+.actions button:disabled{opacity:.35;box-shadow:none}
+.b-fold{background:linear-gradient(#5a2328,#3a1518);color:#f1b2b5}
+.b-check{background:linear-gradient(#2b6b3a,#1d4a28);color:#bff0c7}
+.b-raise{background:linear-gradient(#7a6322,#4e3f14);color:#ffe28a}
+.b-main{background:linear-gradient(#f6c744,#dba61c);color:#1b1500}
+.b-ghost{background:var(--panel2);color:var(--text)}
+
+/* 弹层 */
+.mask{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:20}
+.mask.show{display:flex}
+.sheet{background:var(--panel);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));max-height:88dvh;overflow:auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h3{margin:4px 0 12px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3 button{color:var(--muted);font-size:14px}
+.row{display:flex;gap:8px;margin:8px 0}
+.row>*{flex:1}
+.item{display:flex;align-items:center;justify-content:space-between;background:var(--panel2);border-radius:14px;padding:13px 14px;margin:8px 0;font-size:15px;width:100%;text-align:left}
+.item small{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--panel2);font-size:14px;border:2px solid transparent}
+.chip.on{border-color:var(--gold);background:#3a3015;color:#ffe28a}
+.big{width:100%;height:54px;border-radius:14px;font-size:17px;font-weight:800;margin-top:8px}
+.amt{font-size:34px;font-weight:800;text-align:center;margin:6px 0}
+input[type=range]{padding:0;height:40px;accent-color:var(--gold);background:none;border:0}
+pre{white-space:pre-wrap;word-break:break-all;font-size:12.5px;color:#c9d2dd;background:#0d131b;border-radius:12px;padding:10px;max-height:40dvh;overflow:auto}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 10px}
+.toast{position:fixed;left:50%;top:9%;transform:translateX(-50%);background:#e5484d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%}
+.toast.show{opacity:1}
+
+/* 入座页 */
+#join{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 0%,#152235 0%,var(--bg) 60%);display:flex;align-items:center;justify-content:center;z-index:10;padding:20px}
+.card{background:var(--panel);border-radius:22px;padding:24px 20px;width:100%;max-width:360px;box-shadow:0 20px 60px #000a}
+.card h1{margin:0 0 4px;font-size:24px;text-align:center}
+.card p{margin:0 0 18px;color:var(--muted);text-align:center;font-size:14px}
+.card input{margin-bottom:10px}
+.link{display:block;text-align:center;margin:12px auto 0;color:var(--muted);font-size:13px;text-decoration:underline}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <button class="icon" onclick="menu()" aria-label="菜单"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="title"><b>♠ 筹码桌</b><small><span id="hand"></span> <span class="st" id="street"></span> <span id="blinds"></span></small></div>
+  <div class="right"><button class="icon" onclick="stats()" aria-label="战绩"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></button><button class="icon" onclick="share()" aria-label="分享"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/></svg></button></div>
+</div>
+
+<div class="wrap">
+  <div class="felt"></div>
+  <div class="center"><div class="bank"><i></i>底池 <b id="pot">0</b></div><div class="pots" id="pots"></div></div>
+  <div id="seats"></div>
+  <div class="conn" id="conn" hidden>连接中断，重连中…</div>
+</div>
+
+<div class="status" id="status"></div>
+<div class="actions" id="actions"></div>
+
+<div class="mask" id="mask" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<div id="join" hidden>
+  <div class="card">
+    <h1>♠ 德州筹码桌</h1><p>实体牌线下发，这里只管筹码和下注</p>
+    <input id="name" placeholder="你的名字" maxlength="16" autocomplete="nickname">
+    <input id="room" placeholder="房间密码" autocomplete="off">
+    <button class="big b-main" onclick="join()">入座</button>
+    <a class="link" href="javascript:void 0" onclick="document.getElementById('tokbox').hidden=!document.getElementById('tokbox').hidden">换手机了？用 token 找回座位</a>
+    <div id="tokbox" hidden style="margin-top:12px"><input id="tok" placeholder="粘贴 token"><button class="big b-ghost" onclick="useTok()">找回座位</button></div>
+  </div>
+</div>
+
+<script>
+let token=localStorage.getItem('tk')||'',S=null,booted=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CN={waiting:'等待开局',preflop:'翻牌前',flop:'翻牌圈',turn:'转牌圈',river:'河牌圈',showdown:'摊牌'};
+const COLORS=['#7c3aed','#2563eb','#059669','#d97706','#dc2626','#db2777','#0891b2','#65a30d','#9333ea','#0d9488'];
+const SLOTS8=[[50,100],[0,81],[0,50],[0,19],[50,0],[100,19],[100,50],[100,81]];
+const SLOTS10=[[50,100],[0,86],[0,62],[0,38],[0,14],[50,0],[100,14],[100,38],[100,62],[100,86]];
+const hash=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const color=n=>COLORS[hash(n)%COLORS.length];
+function initials(n){n=n.trim();if(/^[\x20-\x7e]+$/.test(n)){const w=n.split(/\s+/);return (w.length>1?w[0][0]+w[1][0]:n.slice(0,2)).toUpperCase()}return n.slice(0,2)}
+
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||'请求失败');return j}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600)}
+async function send(path,body){try{await api(path,body);closeSheet();await refresh()}catch(e){toast(e.message)}}
+const act=(a,n)=>send('/api/action',{action:a,amount:n});
+const adm=(c,d)=>send('/api/admin',Object.assign({cmd:c},d||{}));
+async function refresh(){S=await api('/api/state');render()}
+async function join(){try{const j=await api('/api/join',{name:$('name').value,room:$('room').value.trim()});token=j.token;localStorage.setItem('tk',token);await refresh()}catch(e){toast(e.message)}}
+function useTok(){token=$('tok').value.trim();localStorage.setItem('tk',token);refresh().catch(e=>toast(e.message))}
+async function loop(){for(;;){try{const tk=token,r=await fetch('/api/wait?since='+(S?S.version:-1),{headers:{'X-Token':tk}});if(!r.ok)throw 0;const j=await r.json();$('conn').hidden=true;if(tk!==token)continue;S=j;render()}
+ catch(e){$('conn').hidden=false;await new Promise(r=>setTimeout(r,2000))}}}
+
+let build='';
+function render(){
+ if(S.build){if(build&&S.build!==build&&Date.now()-(+sessionStorage.getItem('rl')||0)>10000){sessionStorage.setItem('rl',Date.now());return location.reload()}build=build||S.build}
+ const me=S.you,ps=S.players,n=ps.length;
+ $('join').hidden=!!me;booted=true;
+ $('hand').textContent=S.hand?'#'+S.hand:'';$('street').textContent=CN[S.street]||S.street;$('blinds').textContent=`盲注 ${S.sb}/${S.bb}`;
+ $('pot').textContent=S.pot_total;
+ $('pots').innerHTML=S.pots.length>1||S.street==='showdown'?S.pots.map((p,i)=>`<span>${i?'边池':'主池'} ${p.amount}</span>`).join(''):'';
+ let my=me?ps.findIndex(p=>p.name===me.name):0;if(my<0)my=0;
+ const slots=n>8?SLOTS10:SLOTS8;let h='';layout(n);
+ slots.forEach(([x,y],k)=>{
+  const p=k<n?ps[(my+k)%n]:null;
+  if(!p){h+=`<div class="seat empty" style="left:${x}%;top:${y}%"><div class="av">+</div><div class="tag">座位 ${k+1}</div></div>`;return}
+  const turn=p.name===S.to_act,out=p.folded||p.sitting_out||(S.street!=='waiting'&&!p.in_hand),isMe=me&&p.name===me.name;
+  const st=p.folded?'弃牌':p.allin?'全下':p.sitting_out?'暂离':(S.street!=='waiting'&&!p.in_hand)?'本手未参与':'';
+  h+=`<div class="seat ${turn?'turn':''} ${out?'out':''}" style="left:${x}%;top:${y}%" data-n="${esc(p.name)}">
+   <div class="av" style="background:${color(p.name)}">${esc(initials(p.name))}${p.position&&p.position.startsWith('BTN')?'<span class="dlr">D</span>':''}${st?`<span class="badge">${st}</span>`:''}</div>
+   <div class="tag"><b>${esc(p.name)}${isMe?'（我）':''}</b><span>${p.stack}</span>${p.position?`<span class="pos">${p.position}</span>`:''}</div></div>`;
+  if(p.bet_this_street>0){const side=x!=50,bx=!side?'50%':x<50?'calc(var(--av)/2 + 36px)':'calc(100% - var(--av)/2 - 36px)',by=side?`calc(${y}% - (var(--sh) - var(--av))/2 - 14px)`:y?'calc(100% - var(--sh)/2 - 20px)':'calc(var(--sh)/2 + 18px)';h+=`<div class="bet" style="left:${bx};top:${by}"><i style="background:${color(p.name)}"></i>${p.bet_this_street}</div>`}
+ });
+ $('seats').innerHTML=h;
+ const L=me&&me.legal,st=$('status');st.className='status';
+ if(!me)st.textContent='观战中';
+ else if(S.street==='waiting')st.textContent=n<2?'等待其他玩家加入…':me.host?'大家就绪后点「发下一手」':'等待房主开局…';
+ else if(S.street==='showdown')st.textContent=me.host?'摊牌 · 请选出赢家':'摊牌 · 等房主选赢家…';
+ else if(L){st.textContent=L.check?'轮到你了 · 可以过牌':`轮到你了 · 跟注需要 ${L.call}`;st.className='status me'}
+ else st.textContent=`等待 ${S.to_act} 行动…`;
+ let a='';
+ if(me&&me.host&&S.street==='waiting')a=`<button class="b-main" onclick="adm('start')">发下一手</button>`;
+ else if(me&&me.host&&S.street==='showdown')a=`<button class="b-main" onclick="awardSheet()">选赢家</button><button class="b-ghost" style="flex:.5" onclick="adm('undo')">撤销</button>`;
+ else{const d=L?'':'disabled',allinCall=L&&!L.check&&L.call>=stackOf(me);
+  a=`<button class="b-fold" ${d} onclick="act('fold')">弃牌</button>`+
+   (L&&!L.check?`<button class="b-check" ${d} onclick="act('call')">跟注 ${L.call}${allinCall?'<br><small>全下</small>':''}</button>`:`<button class="b-check" ${d} onclick="act('check')">过牌</button>`)+
+   `<button class="b-raise" ${L&&L.raise_to?'':'disabled'} onclick="raiseSheet()">加注</button>`}
+ $('actions').innerHTML=a;
+ if($('mask').classList.contains('show')&&$('sheet').dataset.kind==='raise'&&!(L&&L.raise_to))closeSheet();
+}
+let lastN=0;
+function layout(n){lastN=n;const w=document.querySelector('.wrap'),H=w.clientHeight,f=n>8?.24:.31;
+ let sh=Math.min(108,Math.floor((H*f-2)/(1+f)));const compact=n>8||sh<104,tag=compact?45:51,av=Math.max(32,Math.min(58,sh-tag));
+ w.classList.toggle('compact',compact);w.classList.toggle('dense',n>8);
+ w.style.setProperty('--av',av+'px');w.style.setProperty('--sh',(av+tag)+'px');w.style.setProperty('--sw',(compact?88:96)+'px')}
+new ResizeObserver(()=>layout(lastN)).observe(document.querySelector('.wrap'));
+function stackOf(me){const p=S.players.find(p=>p.name===me.name);return p?p.stack:0}
+document.getElementById('seats').addEventListener('click',e=>{const s=e.target.closest('.seat[data-n]');if(s)info(s.dataset.n)});
+
+/* 弹层 */
+function openSheet(html,kind){$('sheet').innerHTML=html;$('sheet').dataset.kind=kind||'';$('mask').classList.add('show')}
+function closeSheet(){$('mask').classList.remove('show')}
+const head=t=>`<h3>${t}<button onclick="closeSheet()">关闭</button></h3>`;
+
+function raiseSheet(){const L=S.you.legal,r=L.raise_to;if(!r)return;
+ const pot=S.pot_total+L.call,cb=S.current_bet,clamp=v=>Math.max(r.min,Math.min(r.max,Math.round(v)));
+ const pre=[['最小',r.min],['½ 池',cb+pot/2],['¾ 池',cb+pot*.75],['1 池',cb+pot],['全下',r.max]];
+ openSheet(head('加注到')+`<div class="amt" id="amtv">${r.min}</div>
+  <input type="range" id="amtr" min="${r.min}" max="${r.max}" value="${r.min}" step="1" oninput="setAmt(this.value)">
+  <div class="hint">范围 ${r.min} ~ ${r.max}${S.current_bet?` · 当前注 ${S.current_bet}`:''}</div>
+  <div class="chips">${pre.map(([t,v])=>`<button class="chip" onclick="setAmt(${clamp(v)})">${t}<br><small>${clamp(v)}</small></button>`).join('')}</div>
+  <input type="number" id="amtn" inputmode="numeric" value="${r.min}" oninput="setAmt(this.value,1)">
+  <button class="big b-main" onclick="confirmRaise()">确认加注</button>`,'raise')}
+function setAmt(v,fromInput){v=parseInt(v)||0;$('amtv').textContent=v;$('amtr').value=v;if(!fromInput)$('amtn').value=v}
+function confirmRaise(){const r=S.you.legal.raise_to,v=parseInt($('amtn').value);if(!(v>=r.min&&v<=r.max))return toast(`请输入 ${r.min} ~ ${r.max}`);v===r.max?act('allin'):act('raise',v)}
+
+function awardSheet(){
+ const pots=S.pots;
+ openSheet(head('选出赢家（可多选平分）')+pots.map((p,i)=>`<div class="hint">${pots.length>1?(i?`边池 ${i}`:'主池'):'底池'} · ${p.amount}</div>
+  <div class="chips" id="pot${i}">${p.eligible.map(n=>`<button class="chip ${p.eligible.length===1?'on':''}" data-n="${esc(n)}" onclick="this.classList.toggle('on')">${esc(n)}</button>`).join('')}</div>`).join('')+
+  `<button class="big b-main" onclick="confirmAward()">确认分池</button>`,'award')}
+function confirmAward(){const w=S.pots.map((p,i)=>[...document.querySelectorAll(`#pot${i} .chip.on`)].map(e=>e.dataset.n));
+ if(w.some(x=>!x.length))return toast('每个底池都要选赢家');adm('award',{winners:w})}
+
+function info(name){const p=S.players.find(p=>p.name===name);if(!p)return;const net=p.net;
+ openSheet(head(esc(p.name))+`<div class="item"><span>筹码</span><b>${p.stack}</b></div><div class="item"><span>本手已投入</span><b>${p.in_pot_total}</b></div>
+  <div class="item"><span>盈亏</span><b style="color:${net>0?'var(--green)':net<0?'#ff8a8a':'inherit'}">${net>0?'+':''}${net}</b></div>${p.position?`<div class="item"><span>位置</span><b>${p.position}</b></div>`:''}`)}
+
+function menu(){const me=S&&S.you;if(!me)return;
+ let h=head('菜单')+`<button class="item" onclick="adm('sitout')"><span>暂离 / 回来</span><small>下一手生效</small></button>`;
+ if(me.host){h+=`<div class="hint">房主操作</div>
+  <button class="item" onclick="rebuySheet()"><span>补码</span><small>给某人加筹码</small></button>
+  <button class="item" onclick="blindsSheet()"><span>改盲注</span><small>当前 ${S.sb}/${S.bb}</small></button>
+  <button class="item" onclick="kickSheet()"><span>移除玩家</span></button>
+  <button class="item" onclick="adm('undo')"><span>撤销上一步</span></button>`}
+ h+=`<div class="hint">其它</div><button class="item" onclick="agentSheet()"><span>给 agent 用</span><small>接口说明 + token</small></button>
+  <button class="item" onclick="if(confirm('退出后需用 token 才能找回这个座位，继续？')){localStorage.removeItem('tk');location.reload()}"><span>退出此座位</span></button>`;
+ openSheet(h)}
+const sel=(id,names)=>`<select id="${id}">${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`;
+function rebuySheet(){openSheet(head('补码')+`<div class="row">${sel('rb_n',S.players.map(p=>p.name))}<input id="rb_a" type="number" inputmode="numeric" value="${S.start_stack||1000}"></div><button class="big b-main" onclick="adm('rebuy',{name:$('rb_n').value,amount:+$('rb_a').value})">确认</button>`)}
+function blindsSheet(){openSheet(head('改盲注')+`<div class="row"><input id="bl_s" type="number" inputmode="numeric" value="${S.sb}" placeholder="小盲"><input id="bl_b" type="number" inputmode="numeric" value="${S.bb}" placeholder="大盲"></div><button class="big b-main" onclick="adm('blinds',{sb:+$('bl_s').value,bb:+$('bl_b').value})">确认</button>`)}
+function kickSheet(){const ns=S.players.slice(1).map(p=>p.name);if(!ns.length)return toast('没有可移除的玩家');openSheet(head('移除玩家')+sel('kk_n',ns)+`<button class="big b-fold" onclick="adm('kick',{name:$('kk_n').value})">移除</button>`)}
+function agentSheet(){openSheet(head('给 agent 用')+`<div class="hint">让你的 agent 读：</div><pre>${location.origin}/agent.md</pre><div class="hint">你的 token（给 agent = 允许它替你下注）：</div><pre id="tokv">${esc(token)}</pre><button class="big b-ghost" onclick="copy(token,'token 已复制')">复制 token</button>`)}
+function stats(){if(!S)return;const rows=S.players.slice().sort((a,b)=>b.net-a.net).map(p=>`<div class="item"><span>${esc(p.name)}</span><span><small>筹码 ${p.stack}</small> &nbsp; <b style="color:${p.net>0?'var(--green)':p.net<0?'#ff8a8a':'inherit'}">${p.net>0?'+':''}${p.net}</b></span></div>`).join('');
+ openSheet(head('战绩与记录')+rows+`<div class="hint">记录</div><pre>${esc(S.log.slice().reverse().join('\n'))}</pre>`)}
+function copy(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg||'已复制')).catch(()=>prompt('手动复制：',t))}
+function share(){const u=location.origin;if(navigator.share)navigator.share({title:'德州筹码桌',text:'来入座：'+u,url:u}).catch(()=>{});else copy(u,'链接已复制')}
+
+refresh().catch(()=>{}).finally(()=>{if(!S)$('join').hidden=false;loop()});
+</script>
+</body>
+</html>
