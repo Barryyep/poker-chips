@@ -14,7 +14,18 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
  display:flex;flex-direction:column;max-width:520px;margin:0 auto;height:100vh;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:hidden;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid #2f3b4a;border-radius:12px;padding:12px 14px;width:100%;outline:none}
-input:focus{border-color:var(--gold)}
+textarea{font:inherit;font-size:14px;line-height:1.45;color:var(--text);background:var(--panel2);border:1px solid #2f3b4a;border-radius:12px;padding:10px 12px;width:100%;outline:none;resize:vertical;display:block}
+input,textarea{user-select:text;-webkit-user-select:text}
+input:focus,textarea:focus{border-color:var(--gold)}
+
+/* 扑克牌 */
+.pc{display:inline-grid;place-items:center;width:var(--cw,30px);height:calc(var(--cw,30px)*1.4);border-radius:calc(var(--cw,30px)*.17);background:linear-gradient(#fff,#e6eaf0);color:#14181f;font-weight:800;font-size:calc(var(--cw,30px)*.5);box-shadow:0 2px 4px #0007;flex:none;text-align:center}
+.pc>span{display:block;line-height:.95}.pc small{display:block;font-size:.8em}
+.pc.r,.mc.r,.g.r{color:#d3222a}
+.pc.e{background:none;border:1.5px dashed #ffffff4d;color:#ffffff80;box-shadow:none;font-weight:400}
+.pc.e.need{animation:need 1.4s ease-in-out infinite}
+@keyframes need{0%,100%{border-color:#ffffff4d;color:#ffffff80}50%{border-color:var(--gold);color:var(--gold)}}
+.mc{display:inline-block;background:#fff;color:#14181f;border-radius:4px;padding:0 3px;font-weight:800;font-size:11px;line-height:15px}
 
 /* 顶栏 */
 .top{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 6px;gap:8px;flex:none}
@@ -37,6 +48,9 @@ input:focus{border-color:var(--gold)}
 .potnum b{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
 #pots{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:11px;color:#dff5e3}
 #pots span{background:#0006;border-radius:7px;padding:1px 7px;margin:0 2px}
+#board{display:flex;gap:4px;--cw:30px}
+#pot.hasb .potrow{gap:10px}#pot.hasb .potnum b{font-size:27px}
+#note{flex:none;padding:7px 14px 0;font-size:12.5px;line-height:1.35;color:#cfe3d3;text-align:center}
 
 /* 筹码（倾斜视角） */
 .stk{position:relative;flex:none}
@@ -59,7 +73,7 @@ input:focus{border-color:var(--gold)}
 .dlr{position:absolute;right:-5px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#fff;color:#111;font-size:10px;font-weight:800;display:grid;place-items:center;box-shadow:0 1px 3px #000a;text-shadow:none}
 .who{min-width:0;line-height:1.25}
 .who b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.who small{font-size:11.5px;color:var(--muted);display:flex;gap:5px;align-items:center;white-space:nowrap;min-height:15px}
+.who small{font-size:11.5px;color:var(--muted);display:flex;gap:4px;align-items:center;white-space:nowrap;min-height:15px;overflow:hidden}
 .pos{font-size:10px;font-weight:700;color:#cbd5e1;background:#ffffff14;border-radius:5px;padding:0 5px}
 .tagx{font-size:10px;font-weight:800;border-radius:5px;padding:0 5px;color:#111;background:var(--gold)}
 .tagx.red{background:var(--red);color:#fff}
@@ -78,6 +92,12 @@ input:focus{border-color:var(--gold)}
 
 /* 我的筹码托盘 */
 #tray{flex:none;background:linear-gradient(#141b25,#0e131a);border-radius:22px 22px 0 0;box-shadow:0 -8px 24px #0008,inset 0 1px 0 #ffffff14;padding:8px 10px 10px;position:relative}
+#brain{display:flex;gap:8px;align-items:stretch;margin-bottom:7px}
+#myhole{display:flex;gap:3px;--cw:27px;align-items:center;flex:none}
+#aitext{flex:1;min-width:0;text-align:left;background:var(--panel2);border-radius:12px;padding:4px 10px;min-height:38px}
+#aiin{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.35;color:#d6dee8}
+#aiin b{color:#fff}
+#aigo{flex:none;border-radius:12px;background:linear-gradient(#f6c744,#dba61c);color:#1b1500;font-weight:800;font-size:13px;padding:0 12px}
 #pad{height:98px;border-radius:16px;position:relative;touch-action:none;overflow:visible;
  background:radial-gradient(110% 150% at 50% 100%,#2d8a41 0%,#1b5f2c 55%,#12401f 100%);box-shadow:inset 0 0 0 1.5px #ffffff14,inset 0 8px 18px #0005}
 #pad.idle{background:#18212b;box-shadow:inset 0 0 0 1.5px #ffffff0d;height:62px}
@@ -127,6 +147,14 @@ input:focus{border-color:var(--gold)}
 .chip{padding:9px 14px;border-radius:999px;background:var(--panel2);font-size:14px;border:2px solid transparent}
 .chip.on{border-color:var(--gold);background:#3a3015;color:#ffe28a}
 .big{width:100%;height:54px;border-radius:14px;font-size:17px;font-weight:800;margin-top:8px}
+.slots{display:flex;gap:8px;justify-content:center;margin:2px 0 12px;--cw:46px;min-height:65px}
+.grid{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin-bottom:10px}
+.g{height:44px;border-radius:7px;background:linear-gradient(#fff,#e6eaf0);color:#14181f;font-weight:800;font-size:14px;line-height:1;display:grid;place-items:center}
+.g small{display:block;font-size:11px;margin-top:2px}
+.g.on{box-shadow:0 0 0 3px var(--gold);background:#ffe9a6}
+.g:disabled{opacity:.2}
+.advice{background:var(--panel2);border-radius:14px;padding:12px 14px;margin:6px 0;font-size:15px;line-height:1.5;user-select:text;-webkit-user-select:text}
+.advice small{color:var(--muted);display:block;margin-top:4px}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12.5px;color:#c9d2dd;background:#0d131b;border-radius:12px;padding:10px;max-height:40dvh;overflow:auto;user-select:text;-webkit-user-select:text}
 .hint{color:var(--muted);font-size:13px;margin:4px 0 10px}
 .toast{position:fixed;left:50%;top:9%;transform:translateX(-50%);background:#e5484d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;max-width:90%}
@@ -150,12 +178,14 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12.5px;color:#c9d2dd;bac
   <div class="right"><button class="icon" onclick="stats()" aria-label="战绩"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></button><button class="icon" onclick="share()" aria-label="分享"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/></svg></button></div>
 </div>
 
-<div id="pot"><div class="potrow"><div id="potpile"></div><div class="potnum"><small>底池</small><b id="potv">0</b></div></div><div id="pots"></div></div>
+<div id="pot"><div class="potrow"><div id="potpile"></div><div class="potnum"><small>底池</small><b id="potv">0</b></div><div id="board" onclick="if(S&&S.you&&BMAX[S.street])cardSheet('board')"></div></div><div id="pots"></div></div>
+<div id="note" hidden></div>
 
 <div id="list"></div>
 
 <div id="tray" hidden>
   <div id="mystack"></div>
+  <div id="brain" hidden><button id="myhole" onclick="cardSheet('hole')" aria-label="我的底牌"></button><button id="aitext" onclick="aiSheet()"><span id="aiin"></span></button><button id="aigo" onclick="takeAdvice()">摆上</button></div>
   <div id="pad">
     <div id="phint">↑ 上滑推入</div>
     <div id="pile"></div>
@@ -169,6 +199,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12.5px;color:#c9d2dd;bac
   <div class="actions" id="actions"></div>
 </div>
 
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <div id="fx"></div>
 <div id="conn" hidden>连接中断，重连中…</div>
 <div class="mask" id="mask" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
@@ -186,7 +217,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12.5px;color:#c9d2dd;bac
 </div>
 
 <script>
-let token=localStorage.getItem('tk')||'',S=null,build='',pend=0,turnKey='',selfPushUntil=0,muted=localStorage.getItem('mute')==='1';
+let token=localStorage.getItem('tk')||'',S=null,build='',pend=0,turnKey='',selfPushUntil=0,muted=localStorage.getItem('mute')==='1',restored=false,pick=null,aiDraft=null;
 const hideUntil={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -196,6 +227,13 @@ const hash=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const avc=n=>AVC[hash(n)%AVC.length];
 function initials(n){n=n.trim();if(/^[\x20-\x7e]+$/.test(n)){const w=n.split(/\s+/);return (w.length>1?w[0][0]+w[1][0]:n.slice(0,2)).toUpperCase()}return n.slice(0,2)}
 const mine=()=>S&&S.you?S.players.find(p=>p.name===S.you.name):null;
+
+/* ---------- 扑克牌 ---------- */
+const SUIT={s:'♠',h:'♥',d:'♦',c:'♣'},BMAX={waiting:0,preflop:0,flop:3,turn:4,river:5,showdown:5};
+const RK=c=>c[0]==='T'?'10':c[0],red=c=>'hd'.includes(c[1])?'r':'';
+const pc=c=>`<span class="pc ${red(c)}"><span>${RK(c)}<small>${SUIT[c[1]]}</small></span></span>`;
+const pe=need=>`<span class="pc e ${need?'need':''}">+</span>`;
+const mc=c=>`<span class="mc ${red(c)}">${RK(c)}${SUIT[c[1]]}</span>`;
 
 /* ---------- 筹码 ---------- */
 const UNITS=[1,5,10,25,50,100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000,1000000];
@@ -266,7 +304,7 @@ function rects(){const m={};S.players.forEach((p,i)=>{const b=$('b'+i),a=$('a'+i
 function reveal(name,ms){hideUntil[name]=performance.now()+ms;setTimeout(()=>{const i=S.players.findIndex(p=>p.name===name),b=$('b'+i);if(b&&b.classList.contains('hid')&&performance.now()>=hideUntil[name]-5){b.classList.remove('hid');b.classList.add('pop')}},ms)}
 
 function transitions(old,cur,R){
- if(cur.version===old.version||cur.version-old.version>6||cur.version<old.version)return;
+ if(cur.version===old.version||cur.version-old.version>12||cur.version<old.version)return;
  if(/撤销/.test(cur.log[cur.log.length-1]||''))return;
  const N=rects(),o=Object.fromEntries(old.players.map(p=>[p.name,p])),me=cur.you&&cur.you.name;
  const sameHand=cur.hand===old.hand,started=old.street==='waiting'&&cur.street!=='waiting',ended=cur.street==='waiting'&&old.street!=='waiting';
@@ -311,12 +349,21 @@ function render(){
  countTo($('potv'),S.pot_total);
  $('potpile').innerHTML=stackHTML(S.pot_total-ps.reduce((a,p)=>a+p.bet_this_street,0),{w:30,per:6,cap:24,div:8,cluster:true});
  $('pots').innerHTML=S.pots.length>1?S.pots.map((p,i)=>`<span>${i?'边池':'主池'} ${p.amount}</span>`).join(''):'';
+ const bd=S.board||[],bm=BMAX[S.street];
+ $('board').innerHTML=bd.map(pc).join('')+(me?Array(Math.max(0,bm-bd.length)).fill(pe(true)).join(''):'');
+ $('pot').classList.toggle('hasb',bd.length>0||!!(me&&bm));
+ let note='';const sd=S.showdown;
+ if(sd&&sd.ready)note='按牌面：'+S.pots.map((p,i)=>(S.pots.length>1?(i?'边池 ':'主池 '):'')+sd.winners[i].join('、')+' 赢').join('；')+'，等房主确认';
+ else if(sd){const need=[];if(sd.board_need)need.push(`公共牌还差 ${sd.board_need} 张`);if(sd.missing.length)need.push(sd.missing.join('、')+' 没录底牌');if(sd.dup)need.push('有重复的牌');note='录全牌可以自动判赢家：'+need.join('；')}
+ else if(S.quip)note='🤖 '+S.quip;
+ $('note').textContent=note;$('note').hidden=!note;
+ if(me&&!me.ai.prompt&&!restored&&localStorage.getItem('aiPrompt')){restored=true;api('/api/ai',{cmd:'set',prompt:localStorage.getItem('aiPrompt')}).catch(()=>{})}
  const now=performance.now();
  $('list').innerHTML=ps.map((p,i)=>{const turn=p.name===S.to_act,inactive=S.street!=='waiting'&&!p.in_hand,out=p.folded||p.sitting_out||inactive,isMe=me&&p.name===me.name;
   const st=p.folded?'弃牌':p.sitting_out?'暂离':inactive?'本手未参与':turn?'<span class="dots"><i></i><i></i><i></i></span>':'';
   return `<div class="row ${turn?'turn':''} ${out?'out':''} ${isMe?'me':''}" id="r${i}" data-n="${esc(p.name)}">
    <div class="av" id="a${i}" style="background:${avc(p.name)}">${esc(initials(p.name))}${p.position&&p.position.startsWith('BTN')?'<span class="dlr">D</span>':''}</div>
-   <div class="who"><b>${esc(p.name)}${isMe?' <span style="color:var(--muted);font-weight:400">我</span>':''}</b><small>${p.position?`<span class="pos">${p.position}</span>`:''}${p.allin?'<span class="tagx red">ALL IN</span>':''}${st}</small></div>
+   <div class="who"><b>${esc(p.name)}${isMe?' <span style="color:var(--muted);font-weight:400">我</span>':''}</b><small>${p.position&&!p.cards?`<span class="pos">${p.position}</span>`:''}${p.allin?'<span class="tagx red">ALL IN</span>':''}${p.cards?p.cards.map(mc).join('')+(p.hand?`<span style="color:#e9eef4">${p.hand}</span>`:''):''}${S.street==='showdown'&&p.in_hand&&!p.folded&&!p.cards?'<span class="tagx">未录牌</span>':''}${st}</small></div>
    <div class="stack"><b>${p.stack}</b><small>筹码</small></div>
    <div class="betz ${hideUntil[p.name]>now?'hid':''}" id="b${i}">${p.bet_this_street>0?stackHTML(p.bet_this_street,{w:22,per:5,cap:10,div:2})+`<b>${p.bet_this_street}</b>`:''}</div></div>`}).join('');
  $('list').classList.toggle('dense',ps.length>5);
@@ -335,7 +382,7 @@ function setPend(v,fromEl,d){const p=mine();v=Math.max(0,Math.min(p.stack,Math.r
  if(fromEl&&v>pend){const t=fly(center(fromEl.getBoundingClientRect()),center($('pad').getBoundingClientRect()),d||v-pend,{w0:26,w1:34,cap:1,dur:170,div:1});const nv=v;pend=v;setTimeout(()=>{if(pend===nv)drawTray()},t-30);drawTray(false,true);return}
  pend=v;drawTray()}
 function drawTray(fromRender,keepPile){
- const me=S.you,tray=$('tray');tray.hidden=!me;if(!me)return;const p=mine(),L=me.legal,host=me.host;
+ const me=S.you,tray=$('tray');tray.hidden=!me;if(!me)return;const p=mine(),L=me.legal,host=me.host;drawBrain();
  if(fromRender){const key=L?[S.hand,S.street,S.current_bet,p.bet_this_street].join(':'):'';
   if(key!==turnKey){turnKey=key;pend=L&&!L.check?L.call:0;if(L){SFX.play('turn');if(navigator.vibrate)navigator.vibrate(30);const r=document.querySelector('.row.me');if(r)r.scrollIntoView({block:'nearest'})}}
   if(!L)pend=0}
@@ -344,7 +391,8 @@ function drawTray(fromRender,keepPile){
  for(const id of ['phint','pile','plabel','pclr','pgo'])$(id).hidden=!L;$('pmsg').hidden=!!L;$('presets').hidden=!L;$('actions').hidden=!L;
  if(!L){let m='';
   if(S.street==='waiting')m=host?(S.players.length<2?'等待其他玩家加入…':`<button class="b-main" onclick="adm('start')">发下一手</button>`):'等待房主开局…';
-  else if(S.street==='showdown')m=host?`<button class="b-main" onclick="awardSheet()">选赢家</button><button class="b-ghost" style="padding:0 18px" onclick="adm('undo')">撤销</button>`:'摊牌 · 等房主选赢家…';
+  else if(S.street==='showdown')m=!host?'摊牌 · 等房主分池…':S.showdown&&S.showdown.ready?`<button class="b-main" onclick="adm('award',{winners:S.showdown.winners})">按牌面分池</button><button class="b-ghost" style="padding:0 18px" onclick="awardSheet()">手动</button>`
+   :`<button class="b-main" onclick="awardSheet()">选赢家</button><button class="b-ghost" style="padding:0 18px" onclick="adm('undo')">撤销</button>`;
   else m=p.folded?'你已弃牌':p.allin?'你已全下':!p.in_hand?'本手未参与':`等待 ${esc(S.to_act||'')} 行动…`;
   $('pmsg').innerHTML=m}
  else{if(!keepPile)$('pile').innerHTML=stackHTML(pend,{w:34,per:6,cap:22,div:6,cluster:true});
@@ -356,6 +404,27 @@ function drawTray(fromRender,keepPile){
   $('actions').innerHTML=`<button class="b-fold" onclick="foldMe()">弃牌</button>`+(L.check?`<button class="b-check" onclick="knock()">过牌</button>`:`<button class="b-check" onclick="pend=${L.call};drawTray();commit()">跟注 ${L.call}${L.call>=p.stack?'（全下）':''}</button>`)}
  const left=p.stack-pend;
  $('rack').innerHTML=denoms().map(d=>{const n=Math.min(6,Math.floor(left/d));return `<button ${L&&left>=d?'':'disabled'} data-d="${d}">${stackHTML(Math.max(n,1),{w:32,per:6,unit:d})}<span>${d}</span></button>`}).join('')}
+/* ---------- 我的底牌 + AI 军师 ---------- */
+const advLabel=a=>a.action==='fold'?'弃牌':a.action==='check'?'过牌':a.action==='call'?(a.allin?'全下跟注 ':'跟注 ')+a.amount:(a.allin?'全下 ':'加注到 ')+a.amount;
+function drawBrain(){const me=S.you,p=mine(),live=S.street!=='waiting'&&p.in_hand;$('brain').hidden=!live;if(!live)return;
+ const h=me.hole||[],a=me.advice,ai=me.ai,facts=[];
+ $('myhole').innerHTML=h.length?h.map(pc).join('')+(h.length<2?pe(true):''):pe(!p.folded)+pe(!p.folded);
+ if(me.hand)facts.push(me.hand);if(me.equity)facts.push(`胜率 ${me.equity.pct}%`);
+ let t='';
+ if(me.conflict)t='⚠️ 你的底牌和公共牌重复了，检查一下';
+ else if(p.folded)t=facts.length?'':'<span style="color:var(--muted)">你已弃牌</span>';
+ else if(!S.ai.enabled)t=facts.length?'':'<span style="color:var(--muted)">这张牌桌没接 AI</span>';
+ else if(!ai.on)t='AI 已关闭 · 点这里设置';
+ else if(!ai.prompt.trim())t='✍️ 点这里写你的 AI 提示词';
+ else if(h.length<2)t='← 先录底牌，你的 AI 才能出主意';
+ else if(a&&a.status==='thinking')t='🤖 思考中<span class="dots"> <i></i><i></i><i></i></span>';
+ else if(a&&a.status==='ready')t=`🤖 <b>${advLabel(a)}</b>　${esc(a.say)}`;
+ else if(a&&a.status==='error')t='🤖 '+esc(a.error);
+ else if(S.street!=='showdown')t='<span style="color:var(--muted)">🤖 轮到你时出主意</span>';
+ $('aiin').innerHTML=[facts.length?`<span style="color:var(--gold)">${facts.join(' · ')}</span>`:'',t].filter(Boolean).join('<br>');
+ $('aigo').hidden=!(me.legal&&a&&a.status==='ready'&&(a.action==='call'||a.action==='raise'))}
+function takeAdvice(){const a=S.you.advice,p=mine();if(a&&S.you.legal)setPend(a.action==='call'?a.amount:a.amount-p.bet_this_street)}
+
 $('rack').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=+b.dataset.d;setPend(pend+d,b.querySelector('.stk')||b,d)});
 function knock(){const pad=$('pad');pad.animate([{transform:'scale(1)'},{transform:'scale(.97)'},{transform:'scale(1)'}],{duration:180});SFX.play('knock');quietUntil=performance.now()+1200;act('check')}
 function foldMe(){SFX.play('fold');quietUntil=performance.now()+1200;act('fold')}
@@ -382,7 +451,7 @@ function closeSheet(){$('mask').classList.remove('show')}
 const head=t=>`<h3>${t}<button onclick="closeSheet()">关闭</button></h3>`;
 function awardSheet(){const pots=S.pots;
  openSheet(head('选出赢家（可多选平分）')+pots.map((p,i)=>`<div class="hint">${pots.length>1?(i?`边池 ${i}`:'主池'):'底池'} · ${p.amount}</div>
-  <div class="chips" id="pot${i}">${p.eligible.map(n=>`<button class="chip ${p.eligible.length===1?'on':''}" data-n="${esc(n)}" onclick="this.classList.toggle('on')">${esc(n)}</button>`).join('')}</div>`).join('')+
+  <div class="chips" id="pot${i}">${p.eligible.map(n=>`<button class="chip ${p.eligible.length===1||(S.showdown&&S.showdown.ready&&S.showdown.winners[i].includes(n))?'on':''}" data-n="${esc(n)}" onclick="this.classList.toggle('on')">${esc(n)}</button>`).join('')}</div>`).join('')+
   `<button class="big b-main" onclick="confirmAward()">确认分池</button>`)}
 function confirmAward(){const w=S.pots.map((p,i)=>[...document.querySelectorAll(`#pot${i} .chip.on`)].map(e=>e.dataset.n));
  if(w.some(x=>!x.length))return toast('每个底池都要选赢家');adm('award',{winners:w})}
@@ -390,7 +459,8 @@ function info(name){const p=S.players.find(p=>p.name===name);if(!p)return;const 
  openSheet(head(esc(p.name))+`<div class="item"><span>筹码</span><b>${p.stack}</b></div><div class="item"><span>本手已投入</span><b>${p.in_pot_total}</b></div>
   <div class="item"><span>盈亏</span><b style="color:${net>0?'var(--green)':net<0?'#ff8a8a':'inherit'}">${net>0?'+':''}${net}</b></div>${p.position?`<div class="item"><span>位置</span><b>${p.position}</b></div>`:''}`)}
 function menu(){const me=S&&S.you;if(!me)return;
- let h=head('菜单')+`<button class="item" onclick="adm('sitout')"><span>暂离 / 回来</span><small>下一手生效</small></button>
+ let h=head('菜单')+`<button class="item" onclick="aiSheet()"><span>我的 AI 军师</span><small>${!S.ai.enabled?'牌桌没接 AI':me.ai.prompt.trim()?(me.ai.on?'已开启':'已关闭'):'还没写提示词'}</small></button>
+  <button class="item" onclick="adm('sitout')"><span>暂离 / 回来</span><small>下一手生效</small></button>
   <button class="item" onclick="muted=!muted;localStorage.setItem('mute',muted?'1':'0');closeSheet()"><span>音效</span><small>${muted?'已关闭':'已开启'}</small></button>`;
  if(me.host){h+=`<div class="hint">房主操作</div>
   <button class="item" onclick="rebuySheet()"><span>补码</span><small>给某人加筹码</small></button>
@@ -407,6 +477,51 @@ function kickSheet(){const ns=S.players.slice(1).map(p=>p.name);if(!ns.length)re
 function agentSheet(){openSheet(head('给 agent 用')+`<div class="hint">让你的 agent 读：</div><pre>${location.origin}/agent.md</pre><div class="hint">你的 token（给 agent = 允许它替你下注）：</div><pre>${esc(token)}</pre><button class="big b-ghost" onclick="copy(token,'token 已复制')">复制 token</button>`)}
 function stats(){if(!S)return;const rows=S.players.slice().sort((a,b)=>b.net-a.net).map(p=>`<div class="item"><span>${esc(p.name)}</span><span><small>筹码 ${p.stack}</small> &nbsp; <b style="color:${p.net>0?'var(--green)':p.net<0?'#ff8a8a':'inherit'}">${p.net>0?'+':''}${p.net}</b></span></div>`).join('');
  openSheet(head('战绩与记录')+rows+`<div class="hint">记录</div><pre>${esc(S.log.slice().reverse().join('\n'))}</pre>`)}
+/* ---------- 选牌 ---------- */
+function cardSheet(target){const me=S.you;if(!me)return;const p=mine();
+ if(target==='hole'&&(S.street==='waiting'||!p.in_hand))return toast('这手牌你没参与');
+ if(target==='board'&&!BMAX[S.street])return toast(S.street==='preflop'?'翻牌前还没有公共牌':'现在不能录公共牌');
+ pick={target,max:target==='hole'?2:BMAX[S.street],sel:(target==='hole'?me.hole:S.board).slice(),lock:new Set(target==='hole'?S.board:me.hole),busy:false};drawPick()}
+function drawPick(){const k=pick;
+ const slots=Array.from({length:k.max},(_,i)=>k.sel[i]?`<button onclick="pickTap('${k.sel[i]}')">${pc(k.sel[i])}</button>`:pe()).join('');
+ const grid=[...'shdc'].map(s=>[...'AKQJT98765432'].map(r=>{const c=r+s;return `<button class="g ${red(c)} ${k.sel.includes(c)?'on':''}" ${k.lock.has(c)?'disabled':''} onclick="pickTap('${c}')"><span>${RK(c)}<small>${SUIT[s]}</small></span></button>`}).join('')).join('');
+ openSheet(head(k.target==='hole'?'我的底牌 <small style="font-weight:400;color:var(--muted);font-size:12px">只有你能看到，摊牌才公开</small>':'公共牌 <small style="font-weight:400;color:var(--muted);font-size:12px">一个人录，全桌共享</small>')+
+  `<div class="slots">${slots}</div><div class="grid">${grid}</div>
+  <div class="rowf">${S.ai.enabled?`<button class="big b-ghost" ${k.busy?'disabled':''} onclick="$('cam').click()">${k.busy?'识别中…':'📷 拍照'}</button>`:''}<button class="big b-ghost" onclick="pick.sel=[];drawPick()">清空</button><button class="big b-main" onclick="pickDone()">确认</button></div>`)}
+function pickTap(c){const k=pick,i=k.sel.indexOf(c);
+ if(i>=0)k.sel.splice(i,1);else if(k.sel.length<k.max)k.sel.push(c);else return toast('已经选满了，点上面的牌可以去掉');
+ drawPick();if(i<0&&k.sel.length===k.max)setTimeout(()=>{if(pick===k&&k.sel.length===k.max)pickDone()},260)}   // 选满自动提交
+async function pickDone(){const k=pick;if(!k)return;pick=null;try{await api('/api/cards',{[k.target]:k.sel});closeSheet();await refresh()}catch(e){toast(e.message);pick=k}}
+$('cam').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const k=pick;if(!f||!k)return;k.busy=true;drawPick();
+ try{const url=URL.createObjectURL(f),img=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('图片打不开'));im.src=url});
+  const sc=Math.min(1,1280/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+  const j=await api('/api/scan',{image:cv.toDataURL('image/jpeg',.8).split(',')[1],media_type:'image/jpeg'}),got=j.cards.filter(c=>!k.lock.has(c)).slice(0,k.max);
+  if(got.length){k.sel=got;toast('认出 '+got.length+' 张，核对后点确认')}else toast('没认出牌，手动点一下吧')}
+ catch(err){toast(err.message||'识别失败')}
+ k.busy=false;if(pick===k)drawPick()});
+
+/* ---------- 我的 AI：自己写提示词 ---------- */
+const EXAMPLE='你是我的德州扑克军师。我是业余玩家，打法偏稳：好牌敢下重注，边缘牌先算赔率，没把握就弃牌。\n留意每个对手这手牌的下注节奏，判断他像是真有牌还是在偷。\n用一句大白话告诉我怎么做，再给一个最关键的理由，不超过 30 个字。';
+function aiSheet(){const me=S&&S.you;if(!me)return;const ai=me.ai,a=me.advice,old=$('ai_p'),draft=aiDraft!==null?aiDraft:old&&$('mask').classList.contains('show')?old.value:ai.prompt,again=`<button class="big b-ghost" onclick="aiSend({cmd:'ask'})">再问一次</button>`;
+ aiDraft=null;let h=head('我的 AI 军师');
+ if(!S.ai.enabled)h+=`<div class="hint">这张牌桌没有配置 AI。录牌和自动判赢家照常可用，提示词可以先写好。</div>`;
+ if(a&&a.status==='ready')h+=`<div class="advice"><b>${advLabel(a)}</b><div style="white-space:pre-wrap">${esc(a.say)}</div><small>用时 ${(a.ms/1000).toFixed(1)} 秒</small></div>${again}`;
+ if(a&&a.status==='error')h+=`<div class="hint" style="color:#ff9c9c">${esc(a.error)}</div>${again}`;
+ h+=`<div class="hint">你的提示词，只有你能看到。框架只把牌桌上的事实交给 AI，怎么打全看你怎么写。</div>
+  <textarea id="ai_p" rows="7" maxlength="3000" placeholder="例：你是我的德州军师。我打得偏紧……用一句话告诉我怎么做。">${esc(draft)}</textarea>
+  <div class="rowf"><button class="big b-main" onclick="savePrompt()">保存</button><button class="big b-ghost" onclick="$('ai_p').value=EXAMPLE">填入示例</button></div>
+  <button class="item" onclick="aiSend({cmd:'set',on:${!ai.on}},1)"><span>轮到我时自动出主意</span><small>${ai.on?'已开启':'已关闭'}</small></button>
+  <button class="item" onclick="aiSend({cmd:'set',calc:${!ai.calc}},1)"><span>把程序算的胜率交给我的 AI<br><small>也会显示在你屏幕上。对手按随机手牌算</small></span><small>${ai.calc?'已开启':'已关闭'}</small></button>
+  <button class="item" onclick="snapSheet()"><span>看看 AI 会收到什么</span><small>牌桌快照</small></button>`;
+ if(me.host){const st=me.ai_status;h+=`<div class="hint">房主 · 每手点评</div>
+  <button class="item" onclick="aiSend({cmd:'quips',on:${!S.ai.quips}},1)"><span>摊牌或大池之后 AI 点评一句</span><small>${S.ai.quips?'已开启':'已关闭'}</small></button>
+  <textarea id="ai_q" rows="3" maxlength="1000">${esc(me.quip_prompt)}</textarea><button class="big b-ghost" onclick="aiSend({cmd:'quips',prompt:$('ai_q').value},1)">保存点评提示词</button>
+  <div class="hint">AI 状态：${esc(st.model)} · ${st.ok===null?'还没调用过':st.ok?'正常':'出错：'+esc(st.error)}</div>`}
+ openSheet(h)}
+async function aiSend(b,reopen){try{await api('/api/ai',b);await refresh();reopen?aiSheet():closeSheet()}catch(e){toast(e.message)}}
+function savePrompt(){const t=$('ai_p').value;localStorage.setItem('aiPrompt',t);aiSend({cmd:'set',prompt:t})}
+async function snapSheet(){try{if($('ai_p'))aiDraft=$('ai_p').value;const j=await api('/api/snapshot');openSheet(head('AI 会收到的内容')+`<div class="hint">你的提示词在最前面，后面接这份快照。${S.you.legal?'':'现在没轮到你，轮到时会列出合法动作。'}</div><pre>${esc(j.text)}</pre><button class="big b-ghost" onclick="aiSheet()">返回</button>`)}catch(e){toast(e.message)}}
 function copy(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg||'已复制')).catch(()=>prompt('手动复制：',t))}
 function share(){const u=location.origin;if(navigator.share)navigator.share({title:'德州筹码桌',text:'来入座：'+u,url:u}).catch(()=>{});else copy(u,'链接已复制')}
 

@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""局域网德州扑克筹码桌（实体牌发牌，本程序管筹码和规则）。只用 Python 标准库。
+"""德州扑克筹码桌（实体牌发牌，本程序管筹码和规则）。牌桌本身只用 Python 标准库。
+可选的 AI 军师需要 anthropic 包和 ANTHROPIC_API_KEY，见 brain.py。
 运行: python3 server.py [--port 8000] [--sb 5] [--bb 10] [--stack 1000]"""
 import argparse, base64, copy, hashlib, json, os, secrets, socket, threading, time
 import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
+import cards
+from brain import Brain, BrainError, QUIP_DEFAULT
+
 STREETS = ["preflop", "flop", "turn", "river"]
 NAMES = {"preflop": "翻牌前", "flop": "翻牌圈(发3张公共牌)", "turn": "转牌圈(发第4张)",
          "river": "河牌圈(发第5张)", "showdown": "摊牌，房主选赢家", "waiting": "等待开局"}
+SHORT = {"preflop": "翻牌前", "flop": "翻牌圈", "turn": "转牌圈", "river": "河牌圈", "showdown": "摊牌", "waiting": "等待开局"}
+BOARD_MAX = {"waiting": 0, "preflop": 0, "flop": 3, "turn": 4, "river": 5, "showdown": 5}   # 每条街最多能录几张公共牌
 
 
 class Err(Exception):
@@ -16,8 +22,10 @@ class Err(Exception):
 
 
 class Table:
-    def __init__(self, sb=5, bb=10, stack=1000, save=None):
+    def __init__(self, sb=5, bb=10, stack=1000, save=None, brain=None):
         self.save = save
+        self.brain = brain or Brain()
+        self.eq, self.adv, self.nonce, self.quipped = {}, {}, {}, 0   # AI 相关的临时数据，不进存档
         self.cond = threading.Condition(threading.RLock())
         self.history = []
         self.frozen_until = 0            # 交接给新实例期间暂停写入
@@ -27,6 +35,16 @@ class Table:
         if save and os.path.exists(save):
             with open(save, encoding="utf-8") as f:
                 self.s = json.load(f)
+        self.normalize()
+
+    def normalize(self, s=None):
+        """给旧版本存下来的状态补上新字段。"""
+        s = self.s if s is None else s
+        for k, v in (("board", []), ("shown", {}), ("quips", True), ("quip_prompt", ""), ("quip", None), ("last", None)):
+            s.setdefault(k, copy.deepcopy(v))
+        for p in s["players"]:
+            p.setdefault("hole", [])
+            p.setdefault("ai", {"on": True, "prompt": "", "calc": False})
 
     # ---------- 工具 ----------
     def log(self, msg):
@@ -69,7 +87,8 @@ class Table:
             raise Err("最多10人")
         p = {"name": name, "token": secrets.token_hex(8), "stack": self.s["start_stack"],
              "bet": 0, "total": 0, "in_hand": False, "folded": False, "allin": False,
-             "acted": False, "can_raise": True, "sitting_out": False, "bought": self.s["start_stack"]}
+             "acted": False, "can_raise": True, "sitting_out": False, "bought": self.s["start_stack"],
+             "hole": [], "ai": {"on": True, "prompt": "", "calc": False}}
         self.s["players"].append(p)
         self.history.clear()
         self.log(f"{name} 入座")
@@ -91,9 +110,20 @@ class Table:
         elif cmd == "undo":
             if not self.history:
                 raise Err("没有可撤销的操作")
-            v = self.s["version"]
-            self.s = self.history.pop()
-            self.s["version"] = v
+            cur, prev = self.s, self.history.pop()
+            self.normalize(prev)
+            prev["version"] = cur["version"]
+            old = {p["name"]: p for p in cur["players"]}
+            for p in prev["players"]:            # 撤销只退筹码和动作；已录的牌和 AI 设置保留
+                q = old.get(p["name"])
+                if q:
+                    p["ai"] = q["ai"]
+                    if prev["hand"] == cur["hand"]:
+                        p["hole"] = q["hole"]
+            if prev["hand"] == cur["hand"]:
+                prev["board"] = cur["board"][:BOARD_MAX[prev["street"]]]
+            prev["quips"], prev["quip_prompt"] = cur["quips"], cur["quip_prompt"]
+            self.s = prev
             self.log("房主撤销了上一步")
         elif cmd in ("rebuy", "blinds", "kick"):
             if not self.between_hands():
@@ -128,6 +158,221 @@ class Table:
         else:
             raise Err("未知指令")
 
+    # ---------- 录牌 ----------
+    def set_cards(self, token, d):
+        s = self.s
+        p = s["players"][self.seat(token)]
+        try:
+            if "hole" in d:                  # 底牌只有本人看得到，摊牌时才公开
+                if s["street"] == "waiting" or not p["in_hand"]:
+                    raise Err("这手牌你没参与，不用录底牌")
+                hole = cards.clean(d["hole"], 2)
+                if set(hole) & set(s["board"]):
+                    raise Err("和公共牌重复了")
+                p["hole"] = hole
+            if "board" in d:                 # 公共牌谁录都行，全桌共享
+                if not BOARD_MAX[s["street"]]:
+                    raise Err("翻牌前没有公共牌" if s["street"] == "preflop" else "现在不能录公共牌")
+                board = cards.clean(d["board"], BOARD_MAX[s["street"]])
+                if set(board) & set(p["hole"]):
+                    raise Err("和你的底牌重复了")
+                s["board"] = board
+        except ValueError as e:
+            raise Err(str(e))
+
+    def live(self):
+        return [p for p in self.s["players"] if p["in_hand"] and not p["folded"]]
+
+    def showdown_info(self):
+        """摊牌时按录入的牌算出每个底池的赢家；牌没录全就说明还差什么。最后由房主确认。"""
+        s = self.s
+        if s["street"] != "showdown":
+            return None
+        live = self.live()
+        info = {"ready": False, "missing": [p["name"] for p in live if len(p["hole"]) != 2],
+                "board_need": 5 - len(s["board"])}
+        allc = s["board"] + [c for p in live for c in p["hole"]]
+        info["dup"] = len(set(allc)) != len(allc)
+        if info["missing"] or info["board_need"] or info["dup"]:
+            return info
+        sc = {p["name"]: cards.score(p["hole"] + s["board"]) for p in live}
+        info.update(ready=True, winners=[[n for n in pot["eligible"] if sc[n] == max(sc[e] for e in pot["eligible"])]
+                                         for pot in s["pots"]])
+        return info
+
+    # ---------- AI 军师：每人写自己的提示词 ----------
+    def ai_cmd(self, token, d):
+        s = self.s
+        i = self.seat(token)
+        p, cmd = s["players"][i], d.get("cmd")
+        if cmd == "set":
+            a = p["ai"]
+            if "on" in d:
+                a["on"] = bool(d["on"])
+            if "calc" in d:
+                a["calc"] = bool(d["calc"])
+            if "prompt" in d:
+                a["prompt"] = str(d["prompt"])[:3000]
+        elif cmd == "quips":
+            if i != 0:
+                raise Err("只有房主能改点评设置")
+            if "on" in d:
+                s["quips"] = bool(d["on"])
+            if "prompt" in d:
+                s["quip_prompt"] = str(d["prompt"])[:1000]
+            return
+        elif cmd != "ask":
+            raise Err("未知指令")
+        self.nonce[p["name"]] = self.nonce.get(p["name"], 0) + 1     # 改了设置或点了“再问一次”：重新问
+
+    def snapshot(self, i, eq=None):
+        """交给玩家 AI 的牌桌快照：只有事实，不带判断。"""
+        s, ps = self.s, self.s["players"]
+        p, pos, L = ps[i], self.positions(), self.legal(i)
+        board = cards.pretty(s["board"]) if s["board"] else ("还没发" if s["street"] in ("preflop", "waiting") else "还没录入")
+        out = [f"【牌桌】第 {s['hand']} 手 · {SHORT[s['street']]} · 盲注 {s['sb']}/{s['bb']}",
+               f"【公共牌】{board}",
+               f"【我】{p['name']}，位置 {pos.get(i) or '-'}，底牌 {cards.pretty(p['hole']) or '还没录入'}，"
+               f"筹码 {p['stack']}，本轮已下注 {p['bet']}，本手已投入 {p['total']}",
+               f"【底池】{sum(q['total'] for q in ps)}（含本轮各家的下注），本轮当前最高下注 {s['current_bet']}"]
+        if L:
+            acts = ["fold", "check" if L["check"] else f"call {L['call']}"]
+            r = L.get("raise_to")
+            if r:
+                acts += [f"raise 到 {r['min']}~{r['max']}（本轮加到的总额）", f"allin（加到 {r['max']}）"]
+            out.append("【合法动作】" + "；".join(acts))
+        else:
+            out.append("【合法动作】现在没轮到我")
+        if eq is not None:
+            out.append(f"【程序估算的胜率】{round(eq * 100)}%（蒙特卡洛，把还在场的对手都当成随机手牌）")
+        out.append("【各家】按座位顺序")
+        for j, q in enumerate(ps):
+            tag = ("未参与" if not q["in_hand"] else "已弃牌" if q["folded"] else "已全下" if q["allin"] else "")
+            out.append(f"- {q['name']}｜{pos.get(j) or '-'}｜筹码 {q['stack']}｜本轮下注 {q['bet']}｜本手投入 {q['total']}"
+                       + (f"｜{tag}" if tag else "") + ("｜我" if j == i else ""))
+        pre = f"#{s['hand']} "
+        out.append("【本手动作记录】")
+        out += [l[len(pre):] for l in s["log"] if l.startswith(pre)]
+        return "\n".join(out)
+
+    def eq_key(self, p):
+        return (tuple(p["hole"]), tuple(self.s["board"]), sum(1 for q in self.live() if q is not p))
+
+    def adv_key(self, i):
+        s = self.s
+        if i is None or s["to_act"] != i:
+            return None
+        p = s["players"][i]
+        return (s["hand"], s["street"], s["current_bet"], p["bet"], tuple(p["hole"]), tuple(s["board"]),
+                self.nonce.get(p["name"], 0), p["ai"]["calc"])
+
+    def fit(self, i, d):
+        """把 AI 的回答收进当前合法动作里。"""
+        L, p = self.legal(i), self.s["players"][i]
+        act, amt, r = d["action"], d["amount"], L.get("raise_to")
+        if act == "allin":
+            act, amt = ("raise", r["max"]) if r else ("call", 0)
+        if act == "raise":
+            if r:
+                amt = max(r["min"], min(r["max"], amt))
+            else:
+                act = "call"
+        if act == "call" and L["check"]:
+            act = "check"
+        if act == "check" and not L["check"]:
+            act = "fold"
+        if act == "fold" and L["check"]:
+            act = "check"
+        if act == "call":
+            amt = L["call"]
+        return {"action": act, "amount": amt if act in ("raise", "call") else 0,
+                "allin": (act == "raise" and amt == r["max"]) or (act == "call" and amt >= p["stack"])}
+
+    def poke(self):
+        """状态变了之后调用（持锁）：看看有没有要算的胜率、要问的建议、要写的点评。"""
+        s, ps = self.s, self.s["players"]
+        if s["street"] in STREETS:
+            jobs = []
+            for p in ps:
+                if p["ai"]["calc"] and p["in_hand"] and not p["folded"] and len(p["hole"]) == 2 \
+                        and not set(p["hole"]) & set(s["board"]):
+                    k = self.eq_key(p)
+                    if k[2] and self.eq.get(p["name"], {}).get("key") != k:
+                        self.eq[p["name"]] = {"key": k, "pct": None}
+                        jobs.append((p["name"], k))
+            if jobs:
+                threading.Thread(target=self._eq_job, args=(jobs,), daemon=True).start()
+            i = s["to_act"]
+            if i is not None and self.brain.enabled:
+                p = ps[i]
+                if p["ai"]["on"] and p["ai"]["prompt"].strip() and len(p["hole"]) == 2:
+                    k = self.adv_key(i)
+                    if self.adv.get(p["name"], {}).get("key") != k:
+                        self.adv[p["name"]] = {"key": k, "status": "thinking"}
+                        threading.Thread(target=self._adv_job, args=(p["name"], k), daemon=True).start()
+        last = s["last"]
+        if (s["street"] == "waiting" and last and last["hand"] == s["hand"] and self.quipped != s["hand"]
+                and s["quips"] and self.brain.enabled and (last["showdown"] or last["pot"] >= 6 * s["bb"])):
+            self.quipped = s["hand"]
+            pre = f"#{s['hand']} "
+            rec = [f"盲注 {s['sb']}/{s['bb']}"] + [l[len(pre):] for l in s["log"] if l.startswith(pre)]
+            if s["board"]:
+                rec.append("公共牌 " + cards.pretty(s["board"]))
+            for n, h in s["shown"].items():
+                rec.append(f"{n} 亮牌 {cards.pretty(h)}" + (f"（{cards.name(cards.score(h + s['board']))}）" if len(s["board"]) == 5 else ""))
+            threading.Thread(target=self._quip_job, args=(s["hand"], s["quip_prompt"], "\n".join(rec)), daemon=True).start()
+
+    def _eq_job(self, jobs):
+        done = [(n, k, cards.equity(list(k[0]), list(k[1]), k[2])) for n, k in jobs]
+        with self.cond:
+            hit = False
+            for n, k, pct in done:
+                if self.eq.get(n, {}).get("key") == k:
+                    self.eq[n]["pct"] = pct
+                    hit = True
+            if hit:
+                self.changed()
+
+    def _adv_job(self, name, key):
+        def current():                       # 这个请求对应的局面还在不在
+            i = next((j for j, p in enumerate(self.s["players"]) if p["name"] == name), None)
+            return i if i is not None and self.adv_key(i) == key and self.adv.get(name, {}).get("key") == key else None
+        with self.cond:
+            i = current()
+            if i is None:
+                return
+            opponents = len(self.live()) - 1
+        eq = cards.equity(list(key[4]), list(key[5]), opponents) if key[7] and opponents > 0 else None
+        with self.cond:
+            i = current()
+            if i is None:
+                return
+            prompt, snap = self.s["players"][i]["ai"]["prompt"], self.snapshot(i, eq)
+        try:
+            d = self.brain.advise(prompt, snap)
+            res = {"status": "ready", "say": d["say"], "ms": d["ms"]}
+        except BrainError as e:
+            d, res = None, {"status": "error", "error": str(e)}
+        with self.cond:
+            i = current()
+            if i is None:
+                return
+            if d:
+                res.update(self.fit(i, d))
+            self.adv[name] = dict(res, key=key)
+            self.changed()
+
+    def _quip_job(self, hand, prompt, record):
+        try:
+            text = self.brain.quip(prompt, record)
+        except BrainError as e:
+            print(f"点评失败: {e}", flush=True)
+            return
+        with self.cond:
+            self.s["quip"] = {"hand": hand, "text": text}
+            self.s["log"] = (self.s["log"] + [f"#{hand} 🤖 {text}"])[-200:]
+            self.changed()
+
     # ---------- 牌局 ----------
     def put(self, i, amt):
         p = self.s["players"][i]
@@ -154,7 +399,8 @@ class Table:
         self.history.append(copy.deepcopy(s))
         for p in s["players"]:
             p.update(bet=0, total=0, folded=False, allin=False, acted=False,
-                     can_raise=True, in_hand=ok(p))
+                     can_raise=True, in_hand=ok(p), hole=[])
+        s.update(board=[], shown={})
         s["button"] = self.next_seat(-1 if s["button"] is None else s["button"], lambda p: p["in_hand"])
         s.update(hand=s["hand"] + 1, street="preflop", pots=[], current_bet=s["bb"], min_raise=s["bb"])
         sb, bb = self.blind_seats()
@@ -307,6 +553,8 @@ class Table:
                 raise Err("赢家必须从该底池的参与者里选")
         if record:
             self.history.append(copy.deepcopy(s))
+        s["shown"] = {p["name"]: p["hole"] for p in self.live() if len(p["hole"]) == 2} if record else {}
+        s["last"] = {"hand": s["hand"], "pot": sum(pot["amount"] for pot in s["pots"]), "showdown": record}
         ps, n = s["players"], len(s["players"])
         for pot, w in zip(s["pots"], winners):
             seats = sorted((i for i, p in enumerate(ps) if p["name"] in w),
@@ -345,27 +593,56 @@ class Table:
         except Err:
             me = None
         pos = self.positions()
+        board = s["board"]
+
+        def made(hole):                      # 牌型名，比如「两对 A 和 8」
+            ok = len(hole) == 2 and len(board) >= 3 and len(set(hole + board)) == len(hole) + len(board)
+            return cards.name(cards.score(hole + board)) if ok else None
+
+        def shown(p):                        # 底牌只在摊牌时对全桌公开
+            if s["street"] == "showdown":
+                return p["hole"] if p["in_hand"] and not p["folded"] and len(p["hole"]) == 2 else None
+            return s["shown"].get(p["name"]) if s["street"] == "waiting" else None
         players = [{"seat": i + 1, "name": p["name"], "position": pos.get(i), "stack": p["stack"],
                     "bet_this_street": p["bet"], "in_pot_total": p["total"], "folded": p["folded"],
                     "allin": p["allin"], "in_hand": p["in_hand"], "sitting_out": p["sitting_out"],
-                    "net": p["stack"] + p["total"] - p["bought"]} for i, p in enumerate(s["players"])]
-        v = {k: s[k] for k in ("version", "hand", "street", "sb", "bb", "start_stack", "current_bet", "pots", "log")}
+                    "net": p["stack"] + p["total"] - p["bought"], "has_cards": len(p["hole"]) == 2,
+                    "cards": shown(p), "hand": made(shown(p) or [])} for i, p in enumerate(s["players"])]
+        v = {k: s[k] for k in ("version", "hand", "street", "sb", "bb", "start_stack", "current_bet", "pots", "log", "board")}
+        quip = s["quip"] if s["quip"] and s["quip"]["hand"] == s["hand"] and s["street"] == "waiting" else None
+        v.update(showdown=self.showdown_info(), quip=quip and quip["text"],
+                 ai={"enabled": self.brain.enabled, "quips": s["quips"]})
         v.update(street_name=NAMES[s["street"]], players=players, build=BUILD,
                  pot_total=sum(p["total"] for p in s["players"]) if s["street"] != "waiting" else 0,
                  to_act=None if s["to_act"] is None else s["players"][s["to_act"]]["name"])
         if me is not None:
-            v["you"] = {"name": s["players"][me]["name"], "host": me == 0, "legal": self.legal(me)}
+            p = s["players"][me]
+            you = {"name": p["name"], "host": me == 0, "legal": self.legal(me), "hole": p["hole"], "ai": p["ai"],
+                   "hand": made(p["hole"]), "conflict": bool(set(p["hole"]) & set(board)), "equity": None, "advice": None}
+            e = self.eq.get(p["name"])
+            if e and e["pct"] is not None and p["ai"]["calc"] and s["street"] in STREETS and e["key"] == self.eq_key(p):
+                you["equity"] = {"pct": round(e["pct"] * 100), "opponents": e["key"][2]}
+            a = self.adv.get(p["name"])
+            if a and a["key"] == self.adv_key(me):
+                you["advice"] = {k: x for k, x in a.items() if k != "key"}
+            if me == 0:
+                you["quip_prompt"] = s["quip_prompt"] or QUIP_DEFAULT
+                you["ai_status"] = self.brain.status
+            v["you"] = you
         return v
 
 
 AGENT_DOC = """# 德州扑克筹码桌 · Agent 接口
 
-实体牌在线下发，服务器只管筹码、位置和下注。**你看不到任何底牌和公共牌**，需要你的主人告诉你。
+实体牌在线下发，服务器管筹码、位置和下注。公共牌在 board 里，主人的底牌在 you.hole 里，
+都要有人在页面上（或用下面的接口）录入后才有；没录入时是空的，需要你的主人告诉你。
+牌的写法：点数 23456789TJQKA 加花色 s/h/d/c，例如 As、Td。
 
-- GET  {base}/api/state            公开牌桌：筹码、位置、底池、轮到谁、历史记录(log)
+- GET  {base}/api/state            牌桌：筹码、位置、底池、公共牌(board)、轮到谁、历史记录(log)
 - GET  {base}/api/wait?since=N     长轮询：version 超过 N 或 25 秒后返回
 - POST {base}/api/action           {{"action": "fold|check|call|raise|allin", "amount": 60}}
   - amount 只用于 raise，表示本轮“加到”的总额（不是增加量）
+- POST {base}/api/cards            {{"hole": ["As", "Qs"]}} 录主人的底牌；{{"board": ["Qd", "7s", "2c"]}} 录公共牌
 
 身份：请求头 `X-Token: <主人给你的 token>`。带上后返回里有 you.legal（当前合法动作）。
 没有 token 只能观战。代主人下注前，先确认主人允许你直接操作。
@@ -468,6 +745,14 @@ def make_handler(table):
                 with table.cond:
                     table.frozen_until = time.time() + 90
                     return self.reply(200, {"state": table.s})
+            if u.path == "/api/snapshot":     # 让玩家看到自己的 AI 会收到什么
+                with table.cond:
+                    try:
+                        i = table.seat(token)
+                    except Err as e:
+                        return self.reply(400, {"error": str(e)})
+                    e = table.eq.get(table.s["players"][i]["name"]) if table.s["players"][i]["ai"]["calc"] else None
+                    return self.reply(200, {"text": table.snapshot(i, e and e["pct"])})
             if u.path not in ("/api/state", "/api/wait"):
                 return self.reply(404, {"error": "not found"})
             try:
@@ -486,10 +771,19 @@ def make_handler(table):
                 return self.reply(415, {"error": "Content-Type 需为 application/json"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
-                if not 0 <= n <= 10000:
+                if not 0 <= n <= (1500000 if self.path == "/api/scan" else 30000):
                     raise Err("请求过大")
                 d = json.loads(self.rfile.read(n) or b"{}")
                 token = self.headers.get("X-Token")
+                if self.path == "/api/scan":     # 拍照识牌：只返回识别结果，由玩家确认后再录入
+                    with table.cond:
+                        table.seat(token)
+                    if d.get("media_type") not in ("image/jpeg", "image/png", "image/webp"):
+                        raise Err("只支持 jpeg / png / webp 图片")
+                    try:
+                        return self.reply(200, {"cards": table.brain.scan(str(d.get("image", "")), d["media_type"])})
+                    except BrainError as e:
+                        raise Err(str(e))
                 with table.cond:
                     if time.time() < table.frozen_until:
                         return self.reply(503, {"error": "服务器更新中，几秒后再试"})
@@ -504,8 +798,13 @@ def make_handler(table):
                         table.action(token, d.get("action"), d.get("amount"))
                     elif self.path == "/api/admin":
                         table.admin(token, d.get("cmd"), d)
+                    elif self.path == "/api/cards":
+                        table.set_cards(token, d)
+                    elif self.path == "/api/ai":
+                        table.ai_cmd(token, d)
                     else:
                         return self.reply(404, {"error": "not found"})
+                    table.poke()
                     table.changed()
                 self.reply(200, out)
             except Err as e:
@@ -535,9 +834,11 @@ if __name__ == "__main__":
     t = Table(x.sb, x.bb, x.stack, x.save)
     if not (x.save and os.path.exists(x.save)):
         msg = restore(t)
+        t.normalize()
         if msg:
             with t.cond:
                 t.changed()
             print(msg, flush=True)
+    threading.Thread(target=t.brain.selftest, daemon=True).start()
     print(f"打开 http://{lan_ip()}:{x.port}   agent 说明: /agent.md", flush=True)
     ThreadingHTTPServer(("0.0.0.0", x.port), make_handler(t)).serve_forever()
